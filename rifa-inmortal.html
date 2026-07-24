@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rifa Inmortal — Control de números</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Space+Mono:wght@400;700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FBF3E4;
+    --paper-dim:#F1E4CC;
+    --ink:#241608;
+    --ticket-red:#C22625;
+    --ticket-red-dark:#8E1A19;
+    --gold:#D9A441;
+    --taken:#6E9B5E;
+    --taken-dark:#4F7A42;
+    --free-border:#D8C6A4;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(217,164,65,0.10), transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(194,38,37,0.08), transparent 45%),
+      var(--paper);
+    color:var(--ink);
+    font-family:'Work Sans', sans-serif;
+    min-height:100vh;
+    padding:0 0 60px 0;
+  }
+
+  /* ---------- Header / ticket banner ---------- */
+  .banner{
+    background: var(--ticket-red);
+    color: var(--paper);
+    position:relative;
+    padding:34px 20px 26px;
+    text-align:center;
+    overflow:hidden;
+  }
+  .banner::before, .banner::after{
+    content:"";
+    position:absolute;
+    width:26px; height:26px;
+    background:var(--paper);
+    border-radius:50%;
+    top:50%;
+    transform:translateY(-50%);
+  }
+  .banner::before{ left:-13px; }
+  .banner::after{ right:-13px; }
+  .banner h1{
+    font-family:'Alfa Slab One', cursive;
+    font-size:clamp(28px, 6vw, 48px);
+    letter-spacing:1px;
+    margin:0;
+    text-shadow: 2px 2px 0 var(--ticket-red-dark);
+  }
+  .banner p{
+    margin:8px 0 0;
+    font-size:14px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    opacity:0.9;
+    font-weight:600;
+  }
+  .perforation{
+    display:flex;
+    justify-content:center;
+    gap:8px;
+    margin-top:22px;
+  }
+  .perforation span{
+    width:6px; height:6px;
+    border-radius:50%;
+    background:rgba(251,243,228,0.55);
+  }
+
+  /* ---------- Stats stub ---------- */
+  .stats{
+    max-width:760px;
+    margin:-18px auto 0;
+    display:flex;
+    background:var(--paper);
+    border:2px dashed var(--free-border);
+    border-radius:14px;
+    box-shadow:0 8px 24px rgba(36,22,8,0.10);
+    position:relative;
+    z-index:2;
+  }
+  .stat{
+    flex:1;
+    text-align:center;
+    padding:16px 8px;
+  }
+  .stat + .stat{ border-left:2px dashed var(--free-border); }
+  .stat .num{
+    font-family:'Space Mono', monospace;
+    font-size:28px;
+    font-weight:700;
+  }
+  .stat.libres .num{ color:var(--taken-dark); }
+  .stat.vendidos .num{ color:var(--ticket-red); }
+  .stat .label{
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:#7a6a4f;
+    margin-top:2px;
+  }
+
+  /* ---------- Controls ---------- */
+  .controls{
+    max-width:760px;
+    margin:22px auto 0;
+    padding:0 16px;
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  .controls input[type="text"]{
+    flex:1;
+    min-width:160px;
+    padding:10px 14px;
+    border:2px solid var(--free-border);
+    border-radius:10px;
+    font-family:'Work Sans', sans-serif;
+    font-size:14px;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .controls input[type="text"]:focus{ outline:2px solid var(--gold); border-color:var(--gold); }
+  .legend{
+    display:flex;
+    gap:14px;
+    font-size:12px;
+    color:#5a4c37;
+    align-items:center;
+  }
+  .legend .dot{
+    display:inline-block;
+    width:11px;height:11px;
+    border-radius:50%;
+    margin-right:5px;
+    vertical-align:middle;
+  }
+  .dot.free{ background:var(--paper); border:2px solid var(--free-border); }
+  .dot.taken{ background:var(--taken); }
+
+  .share-group{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .btn-whatsapp{
+    background:#25D366;
+    color:#0b3d1f;
+    border:none;
+    border-radius:10px;
+    padding:10px 16px;
+    font-family:'Work Sans', sans-serif;
+    font-weight:700;
+    font-size:13px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .btn-whatsapp:hover{ background:#1ebe5b; }
+
+  .status-line{
+    max-width:760px;
+    margin:8px auto 0;
+    padding:0 16px;
+    font-size:12px;
+    color:#8a7a5e;
+    min-height:16px;
+  }
+
+  /* ---------- Blocks ---------- */
+  .blocks{
+    max-width:760px;
+    margin:18px auto 0;
+    padding:0 16px;
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+  }
+  .block{
+    background:var(--paper);
+    border:2px dashed var(--free-border);
+    border-radius:16px;
+    padding:16px 14px 18px;
+    box-shadow:0 6px 18px rgba(36,22,8,0.06);
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(52px, 1fr));
+    gap:8px;
+  }
+  .ball{
+    position:relative;
+    aspect-ratio:1;
+    border-radius:50%;
+    border:2px solid var(--free-border);
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Space Mono', monospace;
+    font-weight:700;
+    font-size:13px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease;
+    user-select:none;
+  }
+  .ball:hover{ transform:translateY(-2px); box-shadow:0 4px 10px rgba(36,22,8,0.15); }
+  .ball:focus-visible{ outline:3px solid var(--gold); outline-offset:2px; }
+  .ball.taken{
+    background:var(--taken);
+    border-color:var(--taken-dark);
+    color:#fff;
+  }
+  .ball.match{
+    box-shadow:0 0 0 3px var(--gold);
+  }
+
+  /* ---------- Modal ---------- */
+  .overlay{
+    position:fixed; inset:0;
+    background:rgba(36,22,8,0.55);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    z-index:10;
+  }
+  .overlay.open{ display:flex; }
+  .modal{
+    background:var(--paper);
+    border-radius:16px;
+    max-width:360px;
+    width:100%;
+    padding:22px 22px 18px;
+    position:relative;
+    box-shadow:0 20px 50px rgba(0,0,0,0.35);
+  }
+  .modal h2{
+    font-family:'Alfa Slab One', cursive;
+    font-size:22px;
+    margin:0 0 4px;
+    color:var(--ticket-red);
+  }
+  .modal .num-tag{
+    font-family:'Space Mono', monospace;
+    font-size:13px;
+    color:#8a6a2f;
+    margin-bottom:14px;
+  }
+  .modal label{
+    display:block;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    color:#5a4c37;
+    margin:12px 0 5px;
+  }
+  .modal input[type="text"], .modal input[type="tel"]{
+    width:100%;
+    padding:10px 12px;
+    border:2px solid var(--free-border);
+    border-radius:10px;
+    font-family:'Work Sans', sans-serif;
+    font-size:14px;
+    background:#fff;
+    color:var(--ink);
+  }
+  .modal input:focus{ outline:none; border-color:var(--gold); }
+  .modal-actions{
+    display:flex;
+    gap:8px;
+    margin-top:18px;
+    flex-wrap:wrap;
+  }
+  .btn{
+    border:none;
+    border-radius:10px;
+    padding:10px 16px;
+    font-family:'Work Sans', sans-serif;
+    font-weight:600;
+    font-size:13px;
+    cursor:pointer;
+    flex:1;
+  }
+  .btn-primary{ background:var(--taken); color:#fff; }
+  .btn-primary:hover{ background:var(--taken-dark); }
+  .btn-danger{ background:var(--ticket-red); color:#fff; }
+  .btn-danger:hover{ background:var(--ticket-red-dark); }
+  .btn-ghost{ background:transparent; color:#5a4c37; border:2px solid var(--free-border); }
+  .btn-ghost:hover{ background:var(--paper-dim); }
+  .close-x{
+    position:absolute; top:14px; right:16px;
+    background:none; border:none; font-size:18px;
+    color:#8a7a5e; cursor:pointer;
+  }
+  .taken-info{
+    background:var(--paper-dim);
+    border-radius:10px;
+    padding:10px 12px;
+    font-size:13px;
+    margin-top:6px;
+  }
+  .taken-info div + div{ margin-top:4px; }
+  .taken-info b{ color:var(--ink); }
+
+  .footer-note{
+    max-width:760px;
+    margin:26px auto 0;
+    padding:0 16px;
+    text-align:center;
+    font-size:11px;
+    color:#a3906c;
+  }
+
+  @media (max-width:480px){
+    .grid{ grid-template-columns:repeat(auto-fill, minmax(44px, 1fr)); }
+    .ball{ font-size:11px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="banner">
+    <h1>Rifa Inmortal</h1>
+    <p>Control de números en vivo</p>
+    <div class="perforation">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat libres"><div class="num" id="statLibres">—</div><div class="label">Libres</div></div>
+    <div class="stat vendidos"><div class="num" id="statVendidos">—</div><div class="label">Vendidos</div></div>
+    <div class="stat"><div class="num" id="statTotal">—</div><div class="label">Total</div></div>
+  </div>
+
+  <div class="controls">
+    <input type="text" id="searchBox" placeholder="Buscar número, nombre o teléfono...">
+    <div class="legend">
+      <span><span class="dot free"></span>Libre</span>
+      <span><span class="dot taken"></span>Vendido</span>
+    </div>
+    <div class="share-group">
+      <button class="btn btn-whatsapp" id="btnWhatsappText" type="button">WhatsApp: texto</button>
+      <button class="btn btn-whatsapp" id="btnWhatsappImage" type="button">WhatsApp: imagen</button>
+    </div>
+  </div>
+  <div class="status-line" id="statusLine">Cargando números compartidos...</div>
+
+  <div class="blocks" id="blocks"></div>
+
+  <div class="footer-note">Los cambios se guardan y se ven al instante para las dos personas que usan este enlace.</div>
+
+  <!-- Modal -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <button class="close-x" id="closeModal">✕</button>
+      <h2 id="modalTitle">Número</h2>
+      <div class="num-tag" id="modalNumTag"></div>
+
+      <div id="freeForm">
+        <label for="inpNombre">Nombre del comprador</label>
+        <input type="text" id="inpNombre" placeholder="Ej. Juan Pérez">
+        <label for="inpTelefono">Teléfono</label>
+        <input type="tel" id="inpTelefono" placeholder="Ej. 987 654 321">
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="btnMarcar">Marcar vendido</button>
+          <button class="btn btn-ghost" id="btnCancelar1">Cancelar</button>
+        </div>
+      </div>
+
+      <div id="takenForm" style="display:none;">
+        <div class="taken-info" id="takenInfoView"></div>
+
+        <div id="editFields" style="display:none;">
+          <label for="editNombre">Nombre del comprador</label>
+          <input type="text" id="editNombre">
+          <label for="editTelefono">Teléfono</label>
+          <input type="tel" id="editTelefono">
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="btnEditar">Editar datos</button>
+          <button class="btn btn-primary" id="btnGuardarEdit" style="display:none;">Guardar cambios</button>
+          <button class="btn btn-danger" id="btnLiberar">Liberar número</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // ---- Seed data extracted from the uploaded spreadsheet (used only the first time) ----
+  var seed = [
+    [942,false],[943,false],[944,false],[945,false],[946,false],[947,false],[948,false],[949,false],[950,true],[951,true],
+    [952,false],[953,false],[954,false],[955,true],[956,false],[957,true],[958,false],[959,false],[960,true],[961,false],
+    [1886,false],[1887,false],[1888,true],[1889,false],[1890,true],[1891,true],[1892,false],[1893,false],[1894,false],[1895,false],
+    [3924,false],[3925,false],[3926,true],[3927,true],[3928,false],[3929,true],[3930,true],[3931,false],[3932,false],[3933,false],
+    [3934,false],[3935,false],[3936,false],[3937,true],[3938,false],[3939,false],[3940,false],[3941,false],[3942,false],[3943,false],
+    [3944,false],[3945,false],[3946,false],[3947,false],[3948,true],[3949,false],[3950,false],[3951,false],[3952,false],[3953,false],
+    [3954,false],[3955,true],[3956,false],[3957,false],[3958,false],[3959,false],[3960,false],[3961,false],[3962,false],[3963,false],
+    [3964,false],[3965,false],[3966,false],[3967,false],[3968,false],[3969,false],[3970,false],[3971,false],[3972,true],[3973,false],
+    [3974,false],[3975,false],[3976,true],[3977,true],[3978,true],[3979,false],[3980,false],[3981,true],[3982,false],[3983,false]
+  ];
+
+  var STORAGE_KEY = 'rifa-inmortal-numbers';
+  var allNumbers = seed.map(function(pair){ return pair[0]; }).sort(function(a,b){ return a-b; });
+
+  var state = null; // { "942": {taken:false} , "950": {taken:true, nombre:'', telefono:''} , ... }
+  var currentNum = null;
+  var editing = false;
+
+  var blocksEl = document.getElementById('blocks');
+  var statusLine = document.getElementById('statusLine');
+  var searchBox = document.getElementById('searchBox');
+
+  function seedState(){
+    var obj = {};
+    seed.forEach(function(pair){
+      obj[pair[0]] = pair[1] ? {taken:true, nombre:'', telefono:''} : {taken:false};
+    });
+    return obj;
+  }
+
+  async function loadState(){
+    try{
+      var res = await window.storage.get(STORAGE_KEY, true);
+      if(res && res.value){
+        state = JSON.parse(res.value);
+        statusLine.textContent = 'Sincronizado — los cambios se comparten con tu compañera.';
+      } else {
+        state = seedState();
+        await saveState('Tablero inicial cargado desde la rifa original.');
+      }
+    }catch(e){
+      state = seedState();
+      statusLine.textContent = 'No se pudo conectar al almacenamiento compartido. Los cambios solo se ven en este dispositivo.';
+    }
+    render();
+  }
+
+  async function saveState(msg){
+    try{
+      await window.storage.set(STORAGE_KEY, JSON.stringify(state), true);
+      statusLine.textContent = msg || 'Guardado y sincronizado.';
+    }catch(e){
+      statusLine.textContent = 'No se pudo guardar el cambio. Intenta de nuevo.';
+    }
+  }
+
+  function render(){
+    blocksEl.innerHTML = '';
+    var libres = 0, vendidos = 0, total = 0;
+    var query = (searchBox.value || '').trim().toLowerCase();
+
+    var groupDiv = document.createElement('div');
+    groupDiv.className = 'block';
+
+    var grid = document.createElement('div');
+    grid.className = 'grid';
+
+    allNumbers.forEach(function(num){
+      var s2 = state[num];
+      if(!s2) return;
+      total++;
+      if(s2.taken) vendidos++; else libres++;
+
+      var ball = document.createElement('button');
+      ball.type = 'button';
+      ball.className = 'ball' + (s2.taken ? ' taken' : '');
+      ball.textContent = num;
+      ball.setAttribute('aria-label', 'Número '+num+ (s2.taken ? ' vendido' : ' libre'));
+
+      if(query){
+        var matches = String(num).indexOf(query) !== -1 ||
+          (s2.nombre && s2.nombre.toLowerCase().indexOf(query) !== -1) ||
+          (s2.telefono && s2.telefono.toLowerCase().indexOf(query) !== -1);
+        if(matches) ball.classList.add('match');
+      }
+
+      (function(numCaptured){
+        ball.addEventListener('click', function(){ openModal(numCaptured); });
+      })(num);
+
+      grid.appendChild(ball);
+    });
+
+    groupDiv.appendChild(grid);
+    blocksEl.appendChild(groupDiv);
+
+    document.getElementById('statLibres').textContent = libres;
+    document.getElementById('statVendidos').textContent = vendidos;
+    document.getElementById('statTotal').textContent = total;
+  }
+
+  // ---------- Modal logic ----------
+  var overlay = document.getElementById('overlay');
+  var modalTitle = document.getElementById('modalTitle');
+  var modalNumTag = document.getElementById('modalNumTag');
+  var freeForm = document.getElementById('freeForm');
+  var takenForm = document.getElementById('takenForm');
+  var takenInfoView = document.getElementById('takenInfoView');
+  var editFields = document.getElementById('editFields');
+  var btnEditar = document.getElementById('btnEditar');
+  var btnGuardarEdit = document.getElementById('btnGuardarEdit');
+
+  function openModal(num){
+    currentNum = num;
+    editing = false;
+    var s = state[num];
+    modalNumTag.textContent = 'Número #' + num;
+
+    if(!s.taken){
+      modalTitle.textContent = 'Número libre';
+      freeForm.style.display = 'block';
+      takenForm.style.display = 'none';
+      document.getElementById('inpNombre').value = '';
+      document.getElementById('inpTelefono').value = '';
+    } else {
+      modalTitle.textContent = 'Número vendido';
+      freeForm.style.display = 'none';
+      takenForm.style.display = 'block';
+      editFields.style.display = 'none';
+      btnGuardarEdit.style.display = 'none';
+      btnEditar.style.display = 'inline-block';
+      showTakenInfo(s);
+    }
+    overlay.classList.add('open');
+  }
+
+  function showTakenInfo(s){
+    takenInfoView.style.display = 'block';
+    takenInfoView.innerHTML =
+      '<div><b>Nombre:</b> ' + (s.nombre ? escapeHtml(s.nombre) : '<em>sin registrar</em>') + '</div>' +
+      '<div><b>Teléfono:</b> ' + (s.telefono ? escapeHtml(s.telefono) : '<em>sin registrar</em>') + '</div>';
+  }
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function closeModal(){
+    overlay.classList.remove('open');
+    currentNum = null;
+    editing = false;
+  }
+
+  document.getElementById('closeModal').addEventListener('click', closeModal);
+  document.getElementById('btnCancelar1').addEventListener('click', closeModal);
+  overlay.addEventListener('click', function(e){ if(e.target === overlay) closeModal(); });
+
+  document.getElementById('btnMarcar').addEventListener('click', async function(){
+    var nombre = document.getElementById('inpNombre').value.trim();
+    var telefono = document.getElementById('inpTelefono').value.trim();
+    state[currentNum] = {taken:true, nombre:nombre, telefono:telefono};
+    render();
+    closeModal();
+    await saveState('Número #' + currentNum + ' marcado como vendido.');
+  });
+
+  btnEditar.addEventListener('click', function(){
+    var s = state[currentNum];
+    editing = true;
+    takenInfoView.style.display = 'none';
+    editFields.style.display = 'block';
+    btnGuardarEdit.style.display = 'inline-block';
+    btnEditar.style.display = 'none';
+    document.getElementById('editNombre').value = s.nombre || '';
+    document.getElementById('editTelefono').value = s.telefono || '';
+  });
+
+  btnGuardarEdit.addEventListener('click', async function(){
+    var nombre = document.getElementById('editNombre').value.trim();
+    var telefono = document.getElementById('editTelefono').value.trim();
+    state[currentNum] = {taken:true, nombre:nombre, telefono:telefono};
+    render();
+    closeModal();
+    await saveState('Datos del número #' + currentNum + ' actualizados.');
+  });
+
+  document.getElementById('btnLiberar').addEventListener('click', async function(){
+    state[currentNum] = {taken:false};
+    render();
+    closeModal();
+    await saveState('Número #' + currentNum + ' liberado.');
+  });
+
+  searchBox.addEventListener('input', render);
+
+  function buildShareText(){
+    var lines = [];
+    lines.push('*Rifa Inmortal — Estado de números*');
+    lines.push('');
+
+    var libres = [];
+    var vendidos = [];
+    allNumbers.forEach(function(n){
+      var s = state[n];
+      if(!s) return;
+      if(s.taken){
+        var who = s.nombre ? ' (' + s.nombre + ')' : '';
+        vendidos.push(n + who);
+      } else {
+        libres.push(n);
+      }
+    });
+    lines.push('Libres (' + libres.length + '): ' + (libres.length ? libres.join(', ') : 'ninguno'));
+    lines.push('');
+    lines.push('Vendidos (' + vendidos.length + '): ' + (vendidos.length ? vendidos.join(', ') : 'ninguno'));
+
+    return lines.join('\n');
+  }
+
+  document.getElementById('btnWhatsappText').addEventListener('click', function(){
+    var text = buildShareText();
+    var url = 'https://wa.me/?text=' + encodeURIComponent(text);
+    window.open(url, '_blank');
+  });
+
+  // ---- Image sharing ----
+  function wrapBadges(ctx, numbers, getLabel, x, y, maxWidth, fillColor, textColor, borderColor){
+    ctx.font = '600 15px "Space Mono", monospace';
+    var cursorX = x, cursorY = y;
+    var rowH = 30, gap = 8, padX = 10;
+    numbers.forEach(function(n){
+      var label = getLabel(n);
+      var w = ctx.measureText(label).width + padX * 2;
+      if(cursorX + w > x + maxWidth){
+        cursorX = x;
+        cursorY += rowH + gap;
+      }
+      ctx.fillStyle = fillColor;
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, cursorX, cursorY, w, rowH, rowH/2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = textColor;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, cursorX + padX, cursorY + rowH/2 + 1);
+      cursorX += w + gap;
+    });
+    return cursorY + rowH;
+  }
+
+  function roundRect(ctx, x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+
+  function buildShareImageBlob(){
+    var W = 900;
+    var padX = 40;
+    var canvas = document.createElement('canvas');
+    // First pass with a generous height, we'll crop at the end
+    canvas.width = W;
+    canvas.height = 3000;
+    var ctx = canvas.getContext('2d');
+
+    // paper background
+    ctx.fillStyle = '#FBF3E4';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // banner
+    ctx.fillStyle = '#C22625';
+    ctx.fillRect(0, 0, W, 110);
+    ctx.fillStyle = '#FBF3E4';
+    ctx.font = '700 34px "Alfa Slab One", cursive';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('RIFA INMORTAL', padX, 62);
+    ctx.font = '600 14px "Work Sans", sans-serif';
+    ctx.fillText('ESTADO DE NÚMEROS', padX, 88);
+
+    var y = 150;
+    var libres = [], vendidos = [];
+    allNumbers.forEach(function(n){
+      var s = state[n];
+      if(!s) return;
+      if(s.taken) vendidos.push(n); else libres.push(n);
+    });
+
+    ctx.fillStyle = '#4F7A42';
+    ctx.font = '600 13px "Work Sans", sans-serif';
+    ctx.fillText('Libres (' + libres.length + ')', padX, y + 20);
+    y += 30;
+    y = wrapBadges(ctx, libres, function(n){ return String(n); }, padX, y, W - padX*2, '#FBF3E4', '#241608', '#D8C6A4');
+
+    y += 30;
+    ctx.fillStyle = '#C22625';
+    ctx.font = '600 13px "Work Sans", sans-serif';
+    ctx.fillText('Vendidos (' + vendidos.length + ')', padX, y + 20);
+    y += 30;
+    y = wrapBadges(ctx, vendidos, function(n){ return String(n); }, padX, y, W - padX*2, '#6E9B5E', '#ffffff', '#4F7A42');
+
+    y += 40;
+
+    // crop to actual content height
+    var finalCanvas = document.createElement('canvas');
+    finalCanvas.width = W;
+    finalCanvas.height = Math.min(y + 20, canvas.height);
+    var fctx = finalCanvas.getContext('2d');
+    fctx.drawImage(canvas, 0, 0, W, finalCanvas.height, 0, 0, W, finalCanvas.height);
+
+    return new Promise(function(resolve){
+      finalCanvas.toBlob(function(blob){ resolve(blob); }, 'image/png');
+    });
+  }
+
+  document.getElementById('btnWhatsappImage').addEventListener('click', async function(){
+    statusLine.textContent = 'Generando imagen...';
+    var blob = await buildShareImageBlob();
+    var file = new File([blob], 'rifa-inmortal.png', {type:'image/png'});
+
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{
+        await navigator.share({
+          files:[file],
+          title:'Rifa Inmortal',
+          text:'Estado de números — Rifa Inmortal'
+        });
+        statusLine.textContent = 'Imagen compartida.';
+        return;
+      }catch(e){
+        // user cancelled or share failed — fall through to download
+      }
+    }
+
+    // Fallback: download the image so it can be attached manually in WhatsApp
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'rifa-inmortal.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    statusLine.textContent = 'Imagen descargada — adjúntala en WhatsApp desde tu galería.';
+  });
+
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape') closeModal();
+  });
+
+  loadState();
+
+  // Light polling so both people stay in sync without reloading manually
+  setInterval(async function(){
+    if(overlay.classList.contains('open')) return; // don't yank the board while someone is editing
+    try{
+      var res = await window.storage.get(STORAGE_KEY, true);
+      if(res && res.value){
+        var fresh = JSON.stringify(state) !== res.value;
+        if(fresh){
+          state = JSON.parse(res.value);
+          render();
+          statusLine.textContent = 'Actualizado con los últimos cambios.';
+        }
+      }
+    }catch(e){ /* silent */ }
+  }, 5000);
+
+})();
+</script>
+</body>
+</html>
