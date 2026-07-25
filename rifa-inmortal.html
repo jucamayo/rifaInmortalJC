@@ -6,6 +6,8 @@
 <title>Rifa Inmortal — Control de números</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Space+Mono:wght@400;700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
   :root{
     --paper:#FBF3E4;
@@ -31,14 +33,26 @@
     padding:0 0 60px 0;
   }
 
-  /* ---------- Header / ticket banner ---------- */
+  /* ---------- Header / ticket banner (poster style: black + gold) ---------- */
   .banner{
-    background: var(--ticket-red);
-    color: var(--paper);
+    background:
+      radial-gradient(1.5px 1.5px at 10% 20%, rgba(240,195,90,0.9), transparent 60%),
+      radial-gradient(1.5px 1.5px at 25% 70%, rgba(240,195,90,0.7), transparent 60%),
+      radial-gradient(1.5px 1.5px at 42% 35%, rgba(240,195,90,0.8), transparent 60%),
+      radial-gradient(1.5px 1.5px at 60% 15%, rgba(240,195,90,0.6), transparent 60%),
+      radial-gradient(1.5px 1.5px at 75% 55%, rgba(240,195,90,0.85), transparent 60%),
+      radial-gradient(1.5px 1.5px at 88% 25%, rgba(240,195,90,0.6), transparent 60%),
+      radial-gradient(1.5px 1.5px at 93% 75%, rgba(240,195,90,0.7), transparent 60%),
+      radial-gradient(1.5px 1.5px at 15% 85%, rgba(240,195,90,0.6), transparent 60%),
+      radial-gradient(circle at 50% 0%, rgba(217,164,65,0.30), transparent 55%),
+      linear-gradient(180deg, #0b0906 0%, #1a140c 55%, #0b0906 100%);
+    color: #F5E3B8;
     position:relative;
-    padding:34px 20px 26px;
+    padding:36px 20px 28px;
     text-align:center;
     overflow:hidden;
+    border-bottom:3px solid var(--gold);
+    box-shadow: inset 0 -30px 40px -30px rgba(0,0,0,0.6);
   }
   .banner::before, .banner::after{
     content:"";
@@ -51,19 +65,36 @@
   }
   .banner::before{ left:-13px; }
   .banner::after{ right:-13px; }
+  .banner .eyebrow{
+    display:inline-block;
+    font-size:11px;
+    letter-spacing:3px;
+    text-transform:uppercase;
+    color:var(--gold);
+    font-weight:600;
+    margin-bottom:10px;
+    border-top:1px solid rgba(217,164,65,0.6);
+    border-bottom:1px solid rgba(217,164,65,0.6);
+    padding:4px 14px;
+  }
   .banner h1{
     font-family:'Alfa Slab One', cursive;
     font-size:clamp(28px, 6vw, 48px);
     letter-spacing:1px;
     margin:0;
-    text-shadow: 2px 2px 0 var(--ticket-red-dark);
+    background:linear-gradient(180deg, #FBE9B8 0%, #E8B84B 45%, #A9781F 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    text-shadow: 0 3px 10px rgba(0,0,0,0.55);
   }
   .banner p{
     margin:8px 0 0;
     font-size:14px;
     letter-spacing:2px;
     text-transform:uppercase;
-    opacity:0.9;
+    color:var(--gold);
+    opacity:0.95;
     font-weight:600;
   }
   .perforation{
@@ -75,7 +106,7 @@
   .perforation span{
     width:6px; height:6px;
     border-radius:50%;
-    background:rgba(251,243,228,0.55);
+    background:rgba(217,164,65,0.55);
   }
 
   /* ---------- Stats stub ---------- */
@@ -333,6 +364,7 @@
 <body>
 
   <div class="banner">
+    <span class="eyebrow">Asociación Cultural</span>
     <h1>Rifa Inmortal</h1>
     <p>Control de números en vivo</p>
     <div class="perforation">
@@ -415,7 +447,21 @@
     [3974,false],[3975,false],[3976,true],[3977,true],[3978,true],[3979,false],[3980,false],[3981,true],[3982,false],[3983,false]
   ];
 
-  var STORAGE_KEY = 'rifa-inmortal-numbers';
+  // ---- Firebase Realtime Database (sincroniza entre dispositivos, funciona en GitHub Pages) ----
+  var firebaseConfig = {
+    apiKey: "AIzaSyDOXYgz_7gIbvLM8Fp23G3Kg0vlxTo-IFE",
+    authDomain: "rifainmortaljc.firebaseapp.com",
+    databaseURL: "https://rifainmortaljc-default-rtdb.firebaseio.com",
+    projectId: "rifainmortaljc",
+    storageBucket: "rifainmortaljc.firebasestorage.app",
+    messagingSenderId: "818341366826",
+    appId: "1:818341366826:web:dc1eedcf32d1e9e678c753",
+    measurementId: "G-ZW4QK7W99Z"
+  };
+  firebase.initializeApp(firebaseConfig);
+  var stateRef = firebase.database().ref('rifa-inmortal-numbers');
+  var firstLoad = true;
+
   var allNumbers = seed.map(function(pair){ return pair[0]; }).sort(function(a,b){ return a-b; });
 
   var state = null; // { "942": {taken:false} , "950": {taken:true, nombre:'', telefono:''} , ... }
@@ -434,30 +480,37 @@
     return obj;
   }
 
-  async function loadState(){
-    try{
-      var res = await window.storage.get(STORAGE_KEY, true);
-      if(res && res.value){
-        state = JSON.parse(res.value);
-        statusLine.textContent = 'Sincronizado — los cambios se comparten con tu compañera.';
-      } else {
+  function startSync(){
+    stateRef.on('value', function(snapshot){
+      var data = snapshot.val();
+      if(data){
+        // don't yank the board out from under someone mid-edit
+        if(typeof overlay !== 'undefined' && overlay.classList.contains('open') && !firstLoad){
+          state = data;
+        } else {
+          state = data;
+          render();
+          statusLine.textContent = 'Sincronizado con Firebase — los cambios se comparten con tu compañera.';
+        }
+      } else if(firstLoad){
         state = seedState();
-        await saveState('Tablero inicial cargado desde la rifa original.');
+        stateRef.set(state);
+        render();
       }
-    }catch(e){
-      state = seedState();
-      statusLine.textContent = 'No se pudo conectar al almacenamiento compartido. Los cambios solo se ven en este dispositivo.';
-    }
-    render();
+      firstLoad = false;
+    }, function(error){
+      if(!state) state = seedState();
+      statusLine.textContent = 'No se pudo conectar a Firebase. Revisa las reglas de la base de datos o tu conexión.';
+      render();
+    });
   }
 
-  async function saveState(msg){
-    try{
-      await window.storage.set(STORAGE_KEY, JSON.stringify(state), true);
+  function saveState(msg){
+    return stateRef.set(state).then(function(){
       statusLine.textContent = msg || 'Guardado y sincronizado.';
-    }catch(e){
+    }).catch(function(){
       statusLine.textContent = 'No se pudo guardar el cambio. Intenta de nuevo.';
-    }
+    });
   }
 
   function render(){
@@ -759,23 +812,7 @@
     if(e.key === 'Escape') closeModal();
   });
 
-  loadState();
-
-  // Light polling so both people stay in sync without reloading manually
-  setInterval(async function(){
-    if(overlay.classList.contains('open')) return; // don't yank the board while someone is editing
-    try{
-      var res = await window.storage.get(STORAGE_KEY, true);
-      if(res && res.value){
-        var fresh = JSON.stringify(state) !== res.value;
-        if(fresh){
-          state = JSON.parse(res.value);
-          render();
-          statusLine.textContent = 'Actualizado con los últimos cambios.';
-        }
-      }
-    }catch(e){ /* silent */ }
-  }, 5000);
+  startSync();
 
 })();
 </script>
